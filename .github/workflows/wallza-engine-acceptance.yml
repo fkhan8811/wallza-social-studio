@@ -1,0 +1,35 @@
+name: Wallza engine acceptance
+on:
+  push:
+    branches: [feature/wallzaos-master-social-studio-upgrades]
+  pull_request:
+    branches: [main, master, develop]
+    paths:
+      - 'apps/backend/**'
+      - 'libraries/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/wallza-engine-acceptance.yml'
+permissions:
+  contents: read
+concurrency:
+  group: wallza-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10.6.1'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Install native build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:wallza-postiz
+      - run: pnpm run build:backend
