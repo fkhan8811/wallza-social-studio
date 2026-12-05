@@ -563,6 +563,35 @@ export class NoAuthIntegrationsController {
     });
   }
 
+  // Internal account analytics. The provider implementation is the only source
+  // of measurements; empty/unsupported responses remain unavailable.
+  @Post('/wallza-channel-analytics')
+  async wallzaChannelAnalytics(@Req() req: Request, @Res() res: Response) {
+    const auth=await verifyWallzaInternalRequest(req as any,{expectedAudience:'social-studio'});
+    if(!auth.valid)return res.status(401).json({error:'Internal authentication failed'});
+    const {organizationId,integrationId,days}=req.body||{};
+    if(typeof organizationId!=='string'||!organizationId||organizationId.length>128||
+       typeof integrationId!=='string'||!integrationId||integrationId.length>128||![7,30,90].includes(days))
+      return res.status(400).json({error:'Invalid analytics request'});
+    try{
+      const org=await this._organizationService.resolveWallzaOrganization(organizationId);
+      const integration=await this._integrationService.getIntegrationById(org.id,integrationId);
+      if(!integration||integration.disabled||integration.type!=='social')return res.status(404).json({error:'Connected integration unavailable'});
+      const raw=await this._integrationService.checkAnalytics(org,integrationId,String(days));
+      // Return a bounded allowlist rather than provider secrets, raw response
+      // objects or synthetic percentage-change values.
+      const series=(Array.isArray(raw)?raw:[]).slice(0,30).map((item:any)=>({
+        label:typeof item?.label==='string'?item.label.slice(0,120):'',
+        data:(Array.isArray(item?.data)?item.data:[]).slice(-366).flatMap((point:any)=>{
+          const value=point?.total;
+          const numeric=typeof value==='number'?value:typeof value==='string'&&value.trim()!==''?Number(value):NaN;
+          return typeof point?.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(point.date)&&Number.isFinite(numeric)?[{date:point.date,total:numeric}]:[];
+        })
+      })).filter(item=>item.label&&item.data.length);
+      return res.json({status:series.length?'available':'unavailable',provider:integration.providerIdentifier,days,retrievedAt:new Date().toISOString(),series});
+    }catch{return res.status(502).json({error:'Provider analytics unavailable'});}
+  }
+
   @Post('/wallza-oauth-url')
   async wallzaOAuthUrl(@Req() req: Request, @Res() res: Response) {
     const authResult = await verifyWallzaInternalRequest(req as any, {
