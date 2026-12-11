@@ -56,7 +56,6 @@ export class PinterestProvider
   isBetweenSteps = false;
   scopes = [
     'boards:read',
-    'boards:write',
     'pins:read',
     'pins:write',
     'user_accounts:read',
