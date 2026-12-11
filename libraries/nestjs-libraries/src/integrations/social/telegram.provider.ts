@@ -61,14 +61,9 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
   }) {
     const chat = await telegramBot.getChat(params.code);
 
-    console.log(JSON.stringify(chat));
     if (!chat?.id) {
       return 'No chat found';
     }
-
-    const photo = !chat?.photo?.big_file_id
-      ? ''
-      : await telegramBot.getFileLink(chat.photo.big_file_id);
 
     // Modified id to work with chat.username (public groups/channels) or chat.id (private groups/channels) when chat.username is not available
     return {
@@ -77,7 +72,7 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
       accessToken: String(chat.id),
       refreshToken: '',
       expiresIn: dayjs().add(200, 'year').unix() - dayjs().unix(),
-      picture: photo || '',
+      picture: '', // Telegram file download URLs contain the shared bot token.
       username: chat.username!,
     };
   }

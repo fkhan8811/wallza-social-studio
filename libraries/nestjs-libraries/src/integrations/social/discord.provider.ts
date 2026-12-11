@@ -129,7 +129,7 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
     ).json();
 
     return list
-      .filter((p: any) => p.type === 0 || p.type === 5 || p.type === 15)
+      .filter((p: any) => p.type === 0 || p.type === 5)
       .map((p: any) => ({
         id: String(p.id),
         name: p.name,
@@ -187,6 +187,20 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
     }, this.identifier);
   }
 
+  private async assertPublishingChannel(guildId: string, channelId: string) {
+    if (!/^\d+$/.test(channelId)) {
+      throw new Error('Select a Discord channel for this server.');
+    }
+    const channel = await (
+      await this.fetch(`https://discord.com/api/channels/${channelId}`, {
+        headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN_ID}` },
+      })
+    ).json();
+    if (channel.guild_id !== guildId || ![0, 5].includes(channel.type)) {
+      throw new Error('Select a text or announcement channel in the connected Discord server.');
+    }
+  }
+
   async post(
     id: string,
     accessToken: string,
@@ -194,6 +208,7 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
   ): Promise<PostResponse[]> {
     const [firstPost] = postDetails;
     const channel = firstPost.settings.channel;
+    await this.assertPublishingChannel(id, channel);
 
     const data = await this.sendMessageWithMedia(
       channel,
@@ -221,6 +236,7 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
   ): Promise<PostResponse[]> {
     const [commentPost] = postDetails;
     const channel = commentPost.settings.channel;
+    await this.assertPublishingChannel(id, channel);
 
     // For Discord, we create a thread from the original message for comments
     // If we don't have a thread yet, create one
