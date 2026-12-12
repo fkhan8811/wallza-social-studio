@@ -71,26 +71,37 @@ export class DevToProvider extends SocialAbstract implements SocialProvider {
     codeVerifier: string;
     refresh?: string;
   }) {
-    const body = JSON.parse(Buffer.from(params.code, 'base64').toString());
     try {
-      const { name, id, profile_image, username } = await (
-        await fetch('https://dev.to/api/users/me', {
-          headers: {
-            'api-key': body.apiKey,
-          },
-        })
-      ).json();
+      const body = JSON.parse(Buffer.from(params.code, 'base64').toString());
+      if (typeof body?.apiKey !== 'string' || !body.apiKey.trim()) {
+        return 'Invalid credentials';
+      }
+      const apiKey = body.apiKey.trim();
+      const response = await fetch('https://dev.to/api/users/me', {
+        headers: { 'api-key': apiKey },
+      });
+      if (!response.ok) {
+        return 'Invalid credentials';
+      }
+      const { name, id, profile_image, username } = await response.json();
+      if (
+        !Number.isSafeInteger(id) || id <= 0 ||
+        typeof username !== 'string' || !username.trim() ||
+        typeof name !== 'string'
+      ) {
+        return 'Invalid credentials';
+      }
 
       return {
         refreshToken: '',
         expiresIn: dayjs().add(100, 'years').unix() - dayjs().unix(),
-        accessToken: body.apiKey,
-        id,
+        accessToken: apiKey,
+        id: String(id),
         name,
-        picture: profile_image || '',
+        picture: typeof profile_image === 'string' ? profile_image : '',
         username,
       };
-    } catch (err) {
+    } catch {
       return 'Invalid credentials';
     }
   }
