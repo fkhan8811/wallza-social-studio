@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: wallza-social-studio-engine
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm run prisma-generate && pnpm --filter ./apps/backend run build
+    startCommand: pnpm --filter ./apps/backend run start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "5021"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: WALLZAOS_INTERNAL_SECRET
+        sync: false
+      - key: WALLZA_INTERNAL_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: FACEBOOK_APP_ID
+        sync: false
+      - key: FACEBOOK_APP_SECRET
+        sync: false
