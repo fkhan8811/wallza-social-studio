@@ -1,9 +1,21 @@
+# Render Free-Tier Blueprint for Wallza Social Studio Engine
+# Note on Render Free Tier constraints:
+# - Free Web Services have 512 MB RAM and spin down after 15 min inactivity.
+# - Render has NO free Redis/Key-Value and NO free background `worker` services.
+# - Therefore:
+#   1. DATABASE_URL must point to an isolated Postiz PostgreSQL DB (separate from WallzaOS DB).
+#   2. REDIS_URL must point to an external free-tier Redis (e.g. Upstash) — never mocked.
+#   3. TEMPORAL_ADDRESS (defaulting to localhost:7233 in code) must point to an external Temporal endpoint
+#      with orchestrator workers running for scheduled/async publishing.
+# - Health checks: `/` returns 200 OK for Render; `/monitor/wallza-status` is the HMAC-signed internal check.
+
 services:
   - type: web
     name: wallza-social-studio-engine
     runtime: node
     plan: free
     buildCommand: pnpm install --frozen-lockfile && pnpm run prisma-generate && pnpm --filter ./apps/backend run build
+    preDeployCommand: pnpm run prisma-db-push
     startCommand: pnpm --filter ./apps/backend run start
     healthCheckPath: /
     envVars:
@@ -15,6 +27,12 @@ services:
         sync: false
       - key: REDIS_URL
         sync: false
+      - key: TEMPORAL_ADDRESS
+        sync: false
+      - key: TEMPORAL_NAMESPACE
+        sync: false
+      - key: TEMPORAL_API_KEY
+        sync: false
       - key: JWT_SECRET
         sync: false
       - key: WALLZAOS_INTERNAL_SECRET
@@ -23,7 +41,15 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      - key: NEXT_PUBLIC_BACKEND_URL
+        sync: false
+      - key: BACKEND_INTERNAL_URL
+        sync: false
       - key: FACEBOOK_APP_ID
         sync: false
       - key: FACEBOOK_APP_SECRET
         sync: false
+      - key: STORAGE_PROVIDER
+        value: local
+      - key: UPLOAD_DIRECTORY
+        value: /tmp/wallza-uploads
